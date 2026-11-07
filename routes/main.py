@@ -39,7 +39,7 @@ def _today_utc_range():
 # Točna polna imena zaposlenih, ki se štejejo. Poleg njih se vedno šteje
 # tudi vsak admin (npr. Rok). Kupci (mehaniki) se NIKOLI ne štejejo,
 # tudi če se po naključju enako pišejo.
-STATS_STAFF_NAMES = ["Alan Daksobler", "Sašo Juretič"]
+STATS_STAFF_NAMES = ["Sašo Juretič", "Nina Hrobat", "Nejc Kete"]
 
 SL_MONTHS = ["", "Januar", "Februar", "Marec", "April", "Maj", "Junij",
              "Julij", "Avgust", "September", "Oktober", "November", "December"]
