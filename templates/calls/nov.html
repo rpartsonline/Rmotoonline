@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}Nov klic{% endblock %}
+
+{% block breadcrumb %}
+<ol class="breadcrumb mb-0 small">
+  <li class="breadcrumb-item"><a href="{{ url_for('calls.list_calls') }}">Klici</a></li>
+  <li class="breadcrumb-item active">Nov klic</li>
+</ol>
+{% endblock %}
+
+{% block content %}
+<div class="page-hdr d-flex justify-content-between align-items-center">
+  <h1><i class="bi bi-telephone-plus me-2 text-primary"></i>Nov klic</h1>
+  <a href="{{ url_for('calls.list_calls') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> Nazaj
+  </a>
+</div>
+
+<div class="card-plain p-3 p-md-4" style="max-width:640px;">
+  <form method="POST">
+    <div class="mb-3">
+      <label class="form-label fw-semibold">Stranka</label>
+      <input type="text" name="stranka" class="form-control"
+             value="{{ form.get('stranka','') }}"
+             placeholder="Ime in priimek / podjetje" autofocus>
+    </div>
+    <div class="mb-3">
+      <label class="form-label fw-semibold">Telefon</label>
+      <input type="text" name="telefon" class="form-control"
+             value="{{ form.get('telefon','') }}" placeholder="041 123 456">
+    </div>
+    <div class="mb-3">
+      <label class="form-label fw-semibold">Vozilo</label>
+      <input type="text" name="vozilo" class="form-control"
+             value="{{ form.get('vozilo','') }}"
+             placeholder="npr. VW Golf 1.9 TDI 2008">
+    </div>
+    <div class="mb-3">
+      <label class="form-label fw-semibold">Želja stranke</label>
+      <textarea name="zelja" class="form-control" rows="4"
+                placeholder="Kaj stranka potrebuje / želi">{{ form.get('zelja','') }}</textarea>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary">
+        <i class="bi bi-check2"></i> Shrani klic
+      </button>
+      <a href="{{ url_for('calls.list_calls') }}" class="btn btn-outline-secondary">Prekliči</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
