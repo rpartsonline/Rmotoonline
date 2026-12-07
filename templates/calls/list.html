@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block title %}Klici{% endblock %}
+
+{% block breadcrumb %}
+<ol class="breadcrumb mb-0 small">
+  <li class="breadcrumb-item active">Klici</li>
+</ol>
+{% endblock %}
+
+{% block content %}
+<div class="page-hdr">
+  <h1><i class="bi bi-telephone-inbound me-2 text-primary"></i>Klici</h1>
+</div>
+
+{% if not calls %}
+<div class="card-plain text-center py-5 text-muted">
+  <i class="bi bi-telephone fs-1 d-block mb-2"></i>
+  Ni klicev. Ko bo stranka poklicala, se bo klic samodejno zapisal tukaj.
+</div>
+{% else %}
+<div class="tbl-card">
+  <div class="tbl-header">
+    <h6 class="tbl-header-title">
+      {{ calls|length }} klicev{% if nov_count %} · <span class="text-danger">{{ nov_count }} novih</span>{% endif %}
+    </h6>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Čas</th>
+          <th>Stranka</th>
+          <th>Telefon</th>
+          <th>Vozilo</th>
+          <th>Želja stranke</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in calls %}
+        <tr class="{% if c.status == 'obdelan' %}table-light text-muted{% endif %}">
+          <td class="small text-nowrap">
+            {{ c.created_at|sl_date }}<br>
+            <span class="text-primary fw-semibold">{{ c.created_at|sl_time }}</span>
+          </td>
+          <td class="fw-semibold">{{ c.customer_name or '—' }}</td>
+          <td class="text-nowrap">
+            {% if c.phone %}<a href="tel:{{ c.phone }}" class="text-decoration-none">{{ c.phone }}</a>{% else %}—{% endif %}
+          </td>
+          <td>{{ c.vehicle or '—' }}</td>
+          <td style="max-width:340px; white-space:normal;">
+            {{ c.zahteva or '—' }}
+            {% if c.transcript %}
+            <br><a class="small text-muted" data-bs-toggle="collapse" href="#prep-{{ c.id }}">prepis klica ▾</a>
+            <div class="collapse small text-muted mt-1" id="prep-{{ c.id }}" style="white-space:pre-wrap;">{{ c.transcript }}</div>
+            {% endif %}
+          </td>
+          <td>
+            {% if c.status == 'obdelan' %}
+            <span class="badge bg-success">Obdelan</span>
+            {% else %}
+            <span class="badge bg-danger">Nov</span>
+            {% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            <form method="POST" action="{{ url_for('calls.mark_handled', call_id=c.id) }}" class="d-inline">
+              <button class="btn btn-sm btn-outline-success" title="Označi kot obdelan / nazaj na nov">
+                <i class="bi bi-check2"></i>
+              </button>
+            </form>
+            <form method="POST" action="{{ url_for('calls.delete_call', call_id=c.id) }}" class="d-inline"
+                  onsubmit="return confirm('Izbrišem ta klic?')">
+              <button class="btn btn-sm btn-outline-danger" title="Izbriši"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

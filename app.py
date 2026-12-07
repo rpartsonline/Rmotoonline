@@ -159,6 +159,15 @@ def create_app():
                 chat_unread = unread_for(_cu3)
         except Exception:
             pass
+        # Novi klici (za oznako) - samo za osebje
+        new_calls_count = 0
+        try:
+            from flask_login import current_user as _cu4
+            if _cu4.is_authenticated and getattr(_cu4, "role", "") not in ("kupec", "racunovodja"):
+                from models import Call
+                new_calls_count = Call.query.filter_by(status="nov").count()
+        except Exception:
+            pass
         return {
             "chat_unread_count": chat_unread,
             "new_orders_count": new_count,
@@ -172,6 +181,7 @@ def create_app():
             "done_notif_count": done_notif_count,
             "my_notes_done_count": my_notes_done_count,
             "my_notes_incoming_count": my_notes_incoming_count,
+            "new_calls_count": new_calls_count,
         }
 
     # ── Blueprints ──────────────────────────────────────────────────────────
@@ -189,6 +199,7 @@ def create_app():
     from routes.chat import chat_bp
     from routes.push import push_bp
     from routes.api_klic import api_klic_bp
+    from routes.calls import calls_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
@@ -204,6 +215,7 @@ def create_app():
     app.register_blueprint(chat_bp)
     app.register_blueprint(push_bp)
     app.register_blueprint(api_klic_bp)
+    app.register_blueprint(calls_bp)
 
     # ── Omejitev dostopa za kupce (vidijo samo svoja naročila/povpraševanja) ──
     @app.before_request

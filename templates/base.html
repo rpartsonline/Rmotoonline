@@ -158,6 +158,13 @@
       </a>
     </li>
     <li>
+      <a href="{{ url_for('calls.list_calls') }}"
+         class="sb-link {% if request.endpoint and request.endpoint.startswith('calls.') %}active{% endif %}">
+        <i class="bi bi-telephone-inbound"></i><span>Klici</span>
+        {% if new_calls_count %}<span class="badge bg-danger rounded-pill ms-auto">{{ new_calls_count }}</span>{% endif %}
+      </a>
+    </li>
+    <li>
       <a href="{{ url_for('chat.index') }}"
          class="sb-link {% if request.endpoint and 'chat' in request.endpoint %}active{% endif %}">
         <i class="bi bi-chat-dots"></i><span>Klepet</span>

@@ -1,8 +1,8 @@
 """
 API vhod za zunanji telefonski asistent.
 
-Sprejme povzetek telefonskega klica in ga zapiše kot BELEŽKO v program
-(pokaže se tudi oblaček za izbrano osebo).
+Sprejme povzetek telefonskega klica in ga zapiše kot KLIC (stran "Klici",
+vidna samo zaposlenim).
 
 VARNOST:
   - Zahteva API ključ iz okoljske spremenljivke CALL_API_KEY.
@@ -17,22 +17,17 @@ PRIMER (POST /api/klic):
       "telefon": "040 123 456",
       "vozilo":  "VW Golf 1.9 TDI 2008",
       "zelja":   "Potrebuje zavorne ploščice spredaj, nujno do petka",
-      "oseba":   "Rok Jerkič",     # neobvezno - komu dodeli beležko
       "prepis":  "..."             # neobvezno - celoten prepis klica
     }
 
-  Odgovor:  { "ok": true, "belezka_id": 123 }
+  Odgovor:  { "ok": true, "klic_id": 123 }
 """
 
 import os
 import hmac
 
 from flask import Blueprint, request, jsonify
-from models import db, Note
-try:
-    from models import NOTE_PEOPLE
-except Exception:
-    NOTE_PEOPLE = []
+from models import db, Call
 
 api_klic_bp = Blueprint("api_klic", __name__, url_prefix="/api")
 
@@ -78,34 +73,22 @@ def sprejmi_klic():
     if not (zelja or prepis or stranka):
         return jsonify({"ok": False, "napaka": "Prazen klic (ni podatkov)."}), 400
 
-    # Komu dodeli beležko (privzeto Rok Jerkič)
-    oseba = _ocisti(data.get("oseba"), 100) or "Rok Jerkič"
-    if NOTE_PEOPLE and oseba not in NOTE_PEOPLE:
-        oseba = "Rok Jerkič" if "Rok Jerkič" in NOTE_PEOPLE else None
-
-    # Sestavi besedilo beležke
-    vrstice = ["📞 TELEFONSKI KLIC (digitalni asistent)"]
-    if stranka:
-        vrstice.append(f"Stranka: {stranka}")
-    if telefon:
-        vrstice.append(f"Telefon: {telefon}")
-    if vozilo:
-        vrstice.append(f"Vozilo: {vozilo}")
-    if zelja:
-        vrstice.append(f"Želja: {zelja}")
-    if prepis:
-        vrstice.append(f"\nPrepis klica:\n{prepis}")
-    besedilo = "\n".join(vrstice)
-
     try:
-        note = Note(text=besedilo, person=oseba, done=False, created_by_id=None)
-        db.session.add(note)
+        klic = Call(
+            customer_name=stranka,
+            phone=telefon,
+            vehicle=vozilo,
+            zahteva=zelja,
+            transcript=prepis,
+            status="nov",
+        )
+        db.session.add(klic)
         db.session.commit()
     except Exception as e:
         db.session.rollback()
         return jsonify({"ok": False, "napaka": f"Napaka pri shranjevanju: {e}"}), 500
 
-    return jsonify({"ok": True, "belezka_id": note.id})
+    return jsonify({"ok": True, "klic_id": klic.id})
 
 
 @api_klic_bp.route("/klic/test", methods=["GET"])

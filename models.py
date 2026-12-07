@@ -669,3 +669,19 @@ class MotoBelezka(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     avtor      = db.relationship("User")
+
+
+class Call(db.Model):
+    """Dohodni telefonski klic (iz digitalnega asistenta prek /api/klic)."""
+    __tablename__ = "calls"
+    id            = db.Column(db.Integer, primary_key=True)
+    customer_name = db.Column(db.String(200))   # ime stranke
+    phone         = db.Column(db.String(60))     # telefon
+    vehicle       = db.Column(db.String(300))    # podatki o vozilu
+    zahteva       = db.Column(db.Text)           # kaj stranka želi
+    transcript    = db.Column(db.Text)           # celoten prepis klica (neobvezno)
+    status        = db.Column(db.String(20), default="nov")   # nov / obdelan
+    created_at    = db.Column(db.DateTime, default=datetime.utcnow)
+    handled_by_id = db.Column(db.Integer, db.ForeignKey("users.id"))
+    handled_at    = db.Column(db.DateTime)
+    handled_by    = db.relationship("User")
