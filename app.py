@@ -199,6 +199,7 @@ def create_app():
     from routes.chat import chat_bp
     from routes.push import push_bp
     from routes.api_klic import api_klic_bp
+    from routes.api_retell import api_retell_bp
     from routes.calls import calls_bp
 
     app.register_blueprint(auth_bp)
@@ -215,6 +216,7 @@ def create_app():
     app.register_blueprint(chat_bp)
     app.register_blueprint(push_bp)
     app.register_blueprint(api_klic_bp)
+    app.register_blueprint(api_retell_bp)
     app.register_blueprint(calls_bp)
 
     # ── Omejitev dostopa za kupce (vidijo samo svoja naročila/povpraševanja) ──
