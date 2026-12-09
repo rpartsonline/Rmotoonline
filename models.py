@@ -355,6 +355,10 @@ class ChatMessage(db.Model):
     seen_by_staff   = db.Column(db.Boolean, default=False)
     seen_by_partner = db.Column(db.Boolean, default=False)
 
+    # Kdaj je nasprotna stran videla sporočilo (za „Videno ob …")
+    seen_by_staff_at   = db.Column(db.DateTime)
+    seen_by_partner_at = db.Column(db.DateTime)
+
     partner = db.relationship("User", foreign_keys=[partner_id])
     sender  = db.relationship("User", foreign_keys=[sender_id])
 
@@ -365,6 +369,23 @@ class ChatMessage(db.Model):
 
     def __repr__(self):
         return f"<ChatMessage {self.id} partner={self.partner_id}>"
+
+
+class ChatTyping(db.Model):
+    """Kdo trenutno tipka v katerem pogovoru.
+
+    Ena vrstica na (pogovor, vloga). „role" je 'staff' (zaposleni) ali
+    'partner' (mehanik). updated_at osvežimo ob vsakem signalu tipkanja;
+    nasprotna stran pokaže pikice, dokler je signal mlajši od nekaj sekund.
+    """
+    __tablename__ = "chat_typing"
+
+    id         = db.Column(db.Integer, primary_key=True)
+    partner_id = db.Column(db.Integer, index=True, nullable=False)
+    role       = db.Column(db.String(10), nullable=False)   # 'staff' | 'partner'
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    __table_args__ = (db.UniqueConstraint("partner_id", "role", name="uq_chat_typing"),)
 
 
 # ── Potisna obvestila na telefon ─────────────────────────────────────────────

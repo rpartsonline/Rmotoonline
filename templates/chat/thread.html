@@ -51,6 +51,13 @@
       Tu še ni sporočil. Napiši prvo.
     </div>
     {% endfor %}
+
+    <!-- „piše …" (3 pikice) – prikažemo, ko nasprotna stran tipka -->
+    <div class="msg theirs typing-row" id="typing-row" style="display:none">
+      <div class="bubble typing-bubble">
+        <span class="typing-dots"><span></span><span></span><span></span></span>
+      </div>
+    </div>
   </div>
 
   <form class="chat-foot" id="chat-form"
@@ -116,6 +123,23 @@
   .bubble .meta { font-size: .7rem; color: #94a3b8; text-align: right; margin-top: 2px; }
   .msg-img { max-width: 100%; max-height: 260px; border-radius: 8px; display: block; margin-bottom: 4px; }
 
+  /* „Videno ob …" pod zadnjim mojim sporočilom */
+  .seen-label { font-size: .68rem; color: #53bdeb; text-align: right; margin: -3px 6px 2px; }
+
+  /* Pikice „piše …" */
+  .typing-bubble { padding: 10px 14px; }
+  .typing-dots { display: inline-flex; gap: 4px; align-items: center; }
+  .typing-dots span {
+    width: 7px; height: 7px; border-radius: 50%; background: #94a3b8;
+    display: inline-block; animation: tdot 1.2s infinite ease-in-out;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: .2s; }
+  .typing-dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes tdot {
+    0%, 60%, 100% { transform: translateY(0); opacity: .4; }
+    30%           { transform: translateY(-4px); opacity: 1; }
+  }
+
   .chat-foot { border-top: 1px solid #eef2f7; padding: 10px 12px 8px; background: #fff; }
   .chat-input { display: flex; gap: 8px; align-items: flex-end; }
   .chat-input textarea {
@@ -149,6 +173,12 @@
   var POLL_URL = "{{ url_for('chat.poll', partner_id=partner.id) }}";
   var lastId   = {{ zadnji_id }};
   var posting  = false;
+
+  var typingRow  = document.getElementById('typing-row');
+  var TYPING_URL = "{{ url_for('chat.typing', partner_id=partner.id) }}";
+  var seenUpto   = {{ seen_upto }};
+  var seenAt     = "{{ seen_at }}";
+  var lastTyping = 0;
 
   function toBottom() { body.scrollTop = body.scrollHeight; }
   toBottom();
@@ -203,9 +233,48 @@
     html += '<div class="meta">' + cas(m.time) + '</div></div>';
     wrap.innerHTML = html;
 
-    body.appendChild(wrap);
+    // Sporočilo vstavimo pred vrstico s pikicami, da ta ostane zadnja
+    if (typingRow && typingRow.parentNode === body) body.insertBefore(wrap, typingRow);
+    else body.appendChild(wrap);
     if (m.id > lastId) lastId = m.id;
   }
+
+  // ── „piše …" in „Videno ob …" ───────────────────────────────────────────────
+  function signalTyping() {
+    if (!text.value.trim()) return;
+    var now = Date.now();
+    if (now - lastTyping < 2500) return;   // največ enkrat na 2,5 s
+    lastTyping = now;
+    fetch(TYPING_URL, { method: 'POST' }).catch(function () {});
+  }
+
+  function showTyping(on) {
+    if (!typingRow) return;
+    var biloSkrito = typingRow.style.display === 'none';
+    typingRow.style.display = on ? '' : 'none';
+    if (on) {
+      body.appendChild(typingRow);   // vedno na dno
+      var priDnu = (body.scrollHeight - body.scrollTop - body.clientHeight) < 120;
+      if (biloSkrito && priDnu) toBottom();
+    }
+  }
+
+  function setSeen(upto, at) {
+    var staro = body.querySelector('.seen-label');
+    if (staro) staro.remove();
+    if (!upto) return;
+    var moja = body.querySelectorAll('.msg.mine');
+    if (!moja.length) return;
+    var zadnje = moja[moja.length - 1];
+    // Oznako pokažemo le, če je zadnje moje sporočilo že prebrano
+    if (parseInt(zadnje.getAttribute('data-id'), 10) <= upto) {
+      var label = document.createElement('div');
+      label.className = 'seen-label';
+      label.textContent = 'Videno' + (at ? ' ob ' + cas(at) : '');
+      zadnje.insertAdjacentElement('afterend', label);
+    }
+  }
+  setSeen(seenUpto, seenAt);
 
   /* Sliko pred pošiljanjem pretvorimo v JPEG.
 
@@ -269,6 +338,7 @@
       .then(function (d) {
         if (d.ok && d.message) {
           addMsg(d.message);
+          setSeen(seenUpto, seenAt);   // novo sporočilo še ni videno – oznako umakni
           toBottom();
           text.value = '';
           text.style.height = 'auto';
@@ -289,10 +359,11 @@
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); poslji(); }
   });
 
-  // Polje raste z besedilom
+  // Polje raste z besedilom + javimo nasprotniku, da pišemo
   text.addEventListener('input', function () {
     text.style.height = 'auto';
     text.style.height = Math.min(text.scrollHeight, 140) + 'px';
+    signalTyping();
   });
 
   // ── Priloga ────────────────────────────────────────────────────────────────
@@ -345,6 +416,10 @@
           // Pravkar smo jih prebrali – oznake takoj uskladimo
           if (tuje) uskladiOznake();
         }
+        // „Videno ob …" in pikice „piše …"
+        if (d.seen) { seenUpto = d.seen.upto; seenAt = d.seen.at; }
+        setSeen(seenUpto, seenAt);
+        showTyping(!!d.typing);
         state.textContent = 'Sporočila se osvežujejo sproti';
         state.className = 'small text-muted';
       })

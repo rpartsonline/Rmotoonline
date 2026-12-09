@@ -7,7 +7,7 @@ ne zahteva posebne nastavitve strežnika.
 """
 import os
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from flask import (Blueprint, render_template, redirect, url_for, flash,
                    request, jsonify, current_app, send_from_directory, abort,
@@ -16,7 +16,10 @@ from flask_login import login_required, current_user
 from sqlalchemy import func, or_
 from werkzeug.utils import secure_filename
 
-from models import db, ChatMessage, User
+from models import db, ChatMessage, ChatTyping, User
+
+# Koliko časa po zadnjem signalu še štejemo, da nasprotnik „piše …"
+TYPING_WINDOW = 6   # sekund
 
 chat_bp = Blueprint("chat", __name__, url_prefix="/klepet")
 
@@ -29,6 +32,11 @@ MAX_PREVIEW = 70          # koliko znakov zadnjega sporočila pokažemo v seznam
 def _is_partner():
     """Mehanik (kupec) – ima samo svoj pogovor."""
     return getattr(current_user, "role", "") == "kupec"
+
+
+def _role():
+    """Vloga trenutnega uporabnika v pogovoru: 'partner' ali 'staff'."""
+    return "partner" if _is_partner() else "staff"
 
 
 def _partner_or_403(partner_id):
@@ -56,7 +64,9 @@ def _zagotovi_stolpce():
         obstojeci = [c["name"] for c in inspect(db.engine).get_columns("chat_messages")]
         narecje = db.engine.dialect.name
         blob = "BYTEA" if narecje == "postgresql" else "BLOB"
-        for ime, tip in (("image_data", blob), ("image_mime", "VARCHAR(60)")):
+        for ime, tip in (("image_data", blob), ("image_mime", "VARCHAR(60)"),
+                         ("seen_by_staff_at", "TIMESTAMP"),
+                         ("seen_by_partner_at", "TIMESTAMP")):
             if ime not in obstojeci:
                 db.session.execute(sqltext(
                     f"ALTER TABLE chat_messages ADD COLUMN {ime} {tip}"))
@@ -134,18 +144,68 @@ def _msg_json(m):
 
 
 def _mark_seen(partner_id):
-    """Označi nasprotnikova sporočila kot prebrana za tistega, ki gleda."""
+    """Označi nasprotnikova sporočila kot prebrana za tistega, ki gleda.
+    Hkrati zapiše čas, da lahko pošiljatelj vidi „Videno ob …"."""
+    now = datetime.utcnow()
     q = ChatMessage.query.filter_by(partner_id=partner_id)
     if _is_partner():
         q = q.filter(ChatMessage.sender_id != partner_id,
                      ChatMessage.seen_by_partner.is_(False))
-        changed = q.update({"seen_by_partner": True}, synchronize_session=False)
+        changed = q.update({"seen_by_partner": True, "seen_by_partner_at": now},
+                           synchronize_session=False)
     else:
         q = q.filter(ChatMessage.sender_id == partner_id,
                      ChatMessage.seen_by_staff.is_(False))
-        changed = q.update({"seen_by_staff": True}, synchronize_session=False)
+        changed = q.update({"seen_by_staff": True, "seen_by_staff_at": now},
+                           synchronize_session=False)
     if changed:
         db.session.commit()
+
+
+def _set_typing(partner_id):
+    """Zabeleži, da trenutni uporabnik tipka v tem pogovoru."""
+    try:
+        role = _role()
+        now = datetime.utcnow()
+        row = ChatTyping.query.filter_by(partner_id=partner_id, role=role).first()
+        if row:
+            row.updated_at = now
+        else:
+            db.session.add(ChatTyping(partner_id=partner_id, role=role, updated_at=now))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+
+def _other_typing(partner_id):
+    """Ali nasprotna stran trenutno tipka (zadnji signal < TYPING_WINDOW s)?"""
+    try:
+        other = "staff" if _is_partner() else "partner"
+        row = ChatTyping.query.filter_by(partner_id=partner_id, role=other).first()
+        if not row or not row.updated_at:
+            return False
+        return (datetime.utcnow() - row.updated_at) < timedelta(seconds=TYPING_WINDOW)
+    except Exception:
+        return False
+
+
+def _seen_info(partner_id):
+    """Do katerega MOJEGA sporočila je nasprotna stran prebrala (+ čas).
+    Vrne {'upto': id, 'at': iso}, za oznako „Videno ob …"."""
+    try:
+        q = ChatMessage.query.filter(ChatMessage.partner_id == partner_id,
+                                     ChatMessage.sender_id == current_user.id)
+        if _is_partner():
+            q = q.filter(ChatMessage.seen_by_staff.is_(True))
+        else:
+            q = q.filter(ChatMessage.seen_by_partner.is_(True))
+        m = q.order_by(ChatMessage.id.desc()).first()
+        if not m:
+            return {"upto": 0, "at": ""}
+        at = m.seen_by_staff_at if _is_partner() else m.seen_by_partner_at
+        return {"upto": m.id, "at": at.isoformat() if at else ""}
+    except Exception:
+        return {"upto": 0, "at": ""}
 
 
 def unread_for(user):
@@ -237,9 +297,11 @@ def thread(partner_id):
                  .limit(300).all())
     _mark_seen(partner.id)
     zadnji_id = sporocila[-1].id if sporocila else 0
+    seen = _seen_info(partner.id)
     return render_template("chat/thread.html", partner=partner,
                            sporocila=sporocila, zadnji_id=zadnji_id,
-                           je_mehanik=_is_partner())
+                           je_mehanik=_is_partner(),
+                           seen_upto=seen["upto"], seen_at=seen["at"])
 
 
 def _neprebranih_za_mehanika(partner_id):
@@ -338,7 +400,21 @@ def poll(partner_id):
             .order_by(ChatMessage.id.asc()).limit(100).all())
     if nova:
         _mark_seen(partner.id)
-    return jsonify({"ok": True, "messages": [_msg_json(m) for m in nova]})
+    return jsonify({
+        "ok": True,
+        "messages": [_msg_json(m) for m in nova],
+        "typing": _other_typing(partner.id),     # ali nasprotnik piše (pikice)
+        "seen": _seen_info(partner.id),           # do kod je prebral moja sporočila
+    })
+
+
+@chat_bp.route("/api/<int:partner_id>/tipkam", methods=["POST"])
+@login_required
+def typing(partner_id):
+    """Signal, da trenutni uporabnik tipka (kliče se ob pisanju)."""
+    partner = _partner_or_403(partner_id)
+    _set_typing(partner.id)
+    return jsonify({"ok": True})
 
 
 @chat_bp.route("/api/neprebrano")
