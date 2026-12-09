@@ -344,3 +344,17 @@ def notes_done_count():
     except Exception:
         pass
     return jsonify({"count": cnt})
+
+
+@main_bp.route("/api/new-calls-count")
+@login_required
+def new_calls_count():
+    """Št. novih (neobdelanih) klicev – za plavajoči oblaček pri osebju."""
+    from models import Call
+    cnt = 0
+    try:
+        if getattr(current_user, "role", "") not in ("kupec", "racunovodja"):
+            cnt = Call.query.filter_by(status="nov").count()
+    except Exception:
+        pass
+    return jsonify({"count": cnt})

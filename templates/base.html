@@ -293,7 +293,7 @@
 <!-- Plavajoči oblački (samo zaposleni/admin) -->
 <style>
   /* Plavajoči oblački – samostojno pozicioniranje (zloženi desno spodaj) */
-  .new-orders-badge, .delivery-badge, .notes-badge, .kupec-offer-badge, .notes-incoming-badge, .new-inq-badge, .chat-badge {
+  .new-orders-badge, .delivery-badge, .notes-badge, .kupec-offer-badge, .notes-incoming-badge, .new-inq-badge, .chat-badge, .new-calls-badge {
     position: fixed !important; right: 22px !important; z-index: 1050;
     display: inline-flex; align-items: center; gap: 10px;
     padding: 11px 18px; border-radius: 40px; color: #fff !important;
@@ -313,13 +313,14 @@
     box-shadow: 0 14px 34px rgba(0,0,0,.38) !important;
   }
   .new-orders-badge i, .delivery-badge i, .notes-badge i,
-  .kupec-offer-badge i, .notes-incoming-badge i, .new-inq-badge i, .chat-badge i,
+  .kupec-offer-badge i, .notes-incoming-badge i, .new-inq-badge i, .chat-badge i, .new-calls-badge i,
   .new-orders-badge span, .delivery-badge span, .notes-badge span,
-  .kupec-offer-badge span, .notes-incoming-badge span, .new-inq-badge span, .chat-badge span {
+  .kupec-offer-badge span, .notes-incoming-badge span, .new-inq-badge span, .chat-badge span, .new-calls-badge span {
     pointer-events: none;   /* poteg se vedno prime oblačka, ne besedila v njem */
   }
   .new-orders-badge .nob-count, .delivery-badge .nob-count,
   .notes-badge .nob-count, .kupec-offer-badge .nob-count, .notes-incoming-badge .nob-count, .chat-badge .nob-count,
+  .new-calls-badge .nob-count,
   .new-inq-badge .nob-count {
     background: rgba(255,255,255,.28); border-radius: 999px;
     min-width: 24px; height: 24px; padding: 0 7px;
@@ -333,6 +334,7 @@
   .notes-incoming-badge { bottom: 262px !important; background: #6366f1 !important; } /* modra – nova zame */
   .kupec-offer-badge { bottom: 22px !important; background: #16a34a !important; } /* kupec: ponudba */
   .chat-badge       { bottom: 322px !important; background: #0891b2 !important; } /* turkizna – klepet */
+  .new-calls-badge  { bottom: 382px !important; background: #7c3aed !important; } /* vijolična – nov klic */
 
   /* Vabilo za vklop obvestil */
   .push-vabilo {
@@ -382,6 +384,15 @@
   <i class="bi bi-journal-check"></i>
   <span class="nob-text">Beležka obdelana</span>
   <span class="nob-count" id="notes-done-count">{{ my_notes_done_count }}</span>
+</a>
+
+<!-- Oblaček: nov (neobdelan) klic iz telefonskega AI – samo osebje -->
+<a href="{{ url_for('calls.list_calls') }}" id="new-calls-badge"
+   class="new-calls-badge" title="Nov klic"
+   style="{% if not new_calls_count %}display:none;{% endif %}">
+  <i class="bi bi-telephone-inbound-fill"></i>
+  <span class="nob-text">Nov klic</span>
+  <span class="nob-count" id="new-calls-count">{{ new_calls_count }}</span>
 </a>
 {% endif %}
 
@@ -507,6 +518,31 @@
     }
     setInterval(poll, 60000);
   })();
+
+  // Nov klic (telefonski AI) – oblaček + pisk ob novem klicu
+  (function () {
+    const badge = document.getElementById('new-calls-badge');
+    const cnt = document.getElementById('new-calls-count');
+    if (!badge || !cnt) return;
+    const url = "{{ url_for('main.new_calls_count') }}";
+    let prej = parseInt(cnt.textContent || '0', 10) || 0;
+    async function poll() {
+      try {
+        const r = await fetch(url, { cache: 'no-store' });
+        const d = await r.json();
+        // Zapiskamo samo ob NOVEM klicu, ne ob vsaki osvežitvi
+        if (d.count > prej && window.BartogPush) window.BartogPush.pisk();
+        prej = d.count;
+        if (d.count > 0) { cnt.textContent = d.count; badge.style.display = ''; }
+        else { badge.style.display = 'none'; }
+      } catch (e) {}
+    }
+    poll();                                 // takoj ob odprtju
+    setInterval(poll, 20000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) poll();
+    });
+  })();
 </script>
 
 <!-- ── Premikanje oblačkov (povleci in spusti) ──────────────────────────── -->
@@ -516,7 +552,8 @@
   // Položaj se shrani v brskalnik in ostane tudi po osvežitvi strani.
   // Kratek klik še vedno odpre povezavo; za vlečenje ga malo potegni.
   var IDS = ['new-orders-badge', 'new-inq-badge', 'delivery-badge',
-             'notes-badge', 'notes-incoming-badge', 'kupec-offer-badge', 'chat-badge'];
+             'notes-badge', 'notes-incoming-badge', 'kupec-offer-badge', 'chat-badge',
+             'new-calls-badge'];
   var KLJUC = 'oblacki_pozicije_v2';
   var PRAG = 6;   // koliko pikslov premika šteje kot vlečenje (in ne klik)
 
