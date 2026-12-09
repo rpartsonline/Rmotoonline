@@ -60,6 +60,15 @@ def new_call():
     return render_template("calls/nov.html", form={})
 
 
+@calls_bp.route("/<int:call_id>/tiskaj")
+@login_required
+def print_call(call_id):
+    """Natisljiv izpis klica (odpre se in samodejno sproži tiskanje)."""
+    _samo_osebje()
+    c = Call.query.get_or_404(call_id)
+    return render_template("calls/print.html", c=c)
+
+
 @calls_bp.route("/<int:call_id>/obdelan", methods=["POST"])
 @login_required
 def mark_handled(call_id):

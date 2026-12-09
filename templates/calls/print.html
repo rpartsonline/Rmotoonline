@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="sl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Klic · {{ c.customer_name or c.phone or c.id }}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      color: #111; margin: 0; padding: 24px; line-height: 1.5;
+    }
+    .sheet { max-width: 720px; margin: 0 auto; }
+    .top {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      border-bottom: 2px solid #111; padding-bottom: 10px; margin-bottom: 18px;
+    }
+    .firma { font-size: 1.3rem; font-weight: 800; }
+    .naslov { font-size: 1.05rem; font-weight: 700; color: #b91c1c; }
+    .cas { text-align: right; font-size: .9rem; color: #444; }
+    .row { display: flex; padding: 9px 0; border-bottom: 1px solid #e5e7eb; }
+    .lbl { flex: 0 0 150px; font-weight: 700; color: #374151; }
+    .val { flex: 1; white-space: pre-wrap; }
+    .prepis {
+      margin-top: 16px; padding: 12px 14px; background: #f8fafc;
+      border: 1px solid #e5e7eb; border-radius: 8px; white-space: pre-wrap;
+      font-size: .92rem; color: #374151;
+    }
+    .prepis h3 { margin: 0 0 6px; font-size: .95rem; }
+    .status { display: inline-block; padding: 2px 10px; border-radius: 999px;
+      font-weight: 700; font-size: .85rem; }
+    .status.nov { background: #fee2e2; color: #b91c1c; }
+    .status.obd { background: #dcfce7; color: #166534; }
+    .gumbi { margin-top: 22px; text-align: center; }
+    .gumbi button, .gumbi a {
+      font: inherit; padding: 9px 18px; border-radius: 8px; border: 1px solid #d1d5db;
+      background: #fff; cursor: pointer; text-decoration: none; color: #111; margin: 0 4px;
+    }
+    .gumbi .tisk { background: #111; color: #fff; border-color: #111; }
+    @media print {
+      .gumbi { display: none; }
+      body { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="top">
+      <div>
+        <div class="firma">Bartog Ajdovščina</div>
+        <div class="naslov">Zapis klica</div>
+      </div>
+      <div class="cas">
+        {{ c.created_at|sl_date }}<br>{{ c.created_at|sl_time }}
+      </div>
+    </div>
+
+    <div class="row"><div class="lbl">Stranka</div><div class="val">{{ c.customer_name or '—' }}</div></div>
+    <div class="row"><div class="lbl">Telefon</div><div class="val">{{ c.phone or '—' }}</div></div>
+    <div class="row"><div class="lbl">Vozilo</div><div class="val">{{ c.vehicle or '—' }}</div></div>
+    <div class="row"><div class="lbl">Želja stranke</div><div class="val">{{ c.zahteva or '—' }}</div></div>
+    <div class="row">
+      <div class="lbl">Status</div>
+      <div class="val">
+        {% if c.status == 'obdelan' %}<span class="status obd">Obdelan</span>
+        {% else %}<span class="status nov">Nov</span>{% endif %}
+      </div>
+    </div>
+
+    {% if c.transcript %}
+    <div class="prepis">
+      <h3>Prepis klica</h3>
+      {{ c.transcript }}
+    </div>
+    {% endif %}
+
+    <div class="gumbi">
+      <button class="tisk" onclick="window.print()">🖨️ Natisni</button>
+      <a href="{{ url_for('calls.list_calls') }}">Nazaj na Klice</a>
+    </div>
+  </div>
+
+  <script>
+    // Samodejno odpre tiskanje ob odprtju strani
+    window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });
+  </script>
+</body>
+</html>

@@ -72,6 +72,10 @@
             {% endif %}
           </td>
           <td class="text-end text-nowrap">
+            <a href="{{ url_for('calls.print_call', call_id=c.id) }}" target="_blank"
+               class="btn btn-sm btn-outline-secondary" title="Natisni klic">
+              <i class="bi bi-printer"></i>
+            </a>
             <form method="POST" action="{{ url_for('calls.mark_handled', call_id=c.id) }}" class="d-inline">
               <button class="btn btn-sm btn-outline-success" title="Označi kot obdelan / nazaj na nov">
                 <i class="bi bi-check2"></i>
